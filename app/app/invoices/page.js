@@ -23,7 +23,7 @@ export default async function InvoicesPage({ searchParams }) {
   const where = [`i.store_id = ?`];
   const args = [store.id];
   if (q) {
-    where.push(`(i.number LIKE ? OR c.name LIKE ? OR c.phone LIKE ?)`);
+    where.push(`(i.number ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ?)`);
     args.push(like, like, like);
   }
   if (status) {

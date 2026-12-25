@@ -19,7 +19,7 @@ export default async function ProductsPage({ searchParams }) {
             COALESCE(SUM(v.stock),0) stock
        FROM products p LEFT JOIN variants v ON v.product_id = p.id
       WHERE p.store_id = ?
-        ${q ? "AND (p.name LIKE ? OR p.category LIKE ? OR p.brand LIKE ?)" : ""}
+        ${q ? "AND (p.name ILIKE ? OR p.category ILIKE ? OR p.brand ILIKE ?)" : ""}
       GROUP BY p.id ORDER BY p.active DESC, p.created_at DESC`,
     q ? [store.id, like, like, like] : [store.id]
   );

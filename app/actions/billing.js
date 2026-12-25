@@ -83,15 +83,15 @@ export async function createInvoiceAction(payload) {
   let invoiceId, number;
   try {
     invoiceId = await tx(async () => {
-      number = nextNumber(store.id, "invoice", store.invoice_prefix || "INV");
-      const r = run(
+      number = await nextNumber(store.id, "invoice", store.invoice_prefix || "INV");
+      const r = await run(
         `INSERT INTO invoices (store_id, number, customer_id, subtotal, discount, taxable, cgst, sgst, igst, total, paid, payment_mode, status, note, user_id)
          VALUES (?,?,?,?,?,?,?,?,0,?,?,?,?,?,?)`,
         [store.id, number, customerId, grossTotal, discount, taxable, cgst, sgst, payable, paid, mode, status, note, user.id]
       );
       const iid = Number(r.lastInsertRowid);
       for (const l of lines) {
-        run(
+        await run(
           `INSERT INTO invoice_items (store_id, invoice_id, variant_id, name, sku, size, color, hsn, gst_rate, qty, price, line_discount, taxable, tax, total)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           [
@@ -99,9 +99,9 @@ export async function createInvoiceAction(payload) {
             l.qty, l.price, l.lineDiscount, l.taxable, l.tax, l.net,
           ]
         );
-        const upd = run(`UPDATE variants SET stock = stock - ? WHERE id = ? AND stock >= ?`, [l.qty, l.v.id, l.qty]);
+        const upd = await run(`UPDATE variants SET stock = stock - ? WHERE id = ? AND stock >= ?`, [l.qty, l.v.id, l.qty]);
         if (upd.changes !== 1) throw new Error(`STOCK:${l.v.name} ${l.v.size}`);
-        run(`INSERT INTO stock_moves (store_id, variant_id, qty, kind, ref, user_id) VALUES (?,?,?,?,?,?)`, [
+        await run(`INSERT INTO stock_moves (store_id, variant_id, qty, kind, ref, user_id) VALUES (?,?,?,?,?,?)`, [
           store.id, l.v.id, -l.qty, "sale", number, user.id,
         ]);
       }
@@ -126,15 +126,15 @@ export async function cancelInvoiceAction(formData) {
   if (!inv || inv.status === "cancelled") return;
 
   await tx(async () => {
-    const items = all(`SELECT * FROM invoice_items WHERE invoice_id = ?`, [id]);
+    const items = await all(`SELECT * FROM invoice_items WHERE invoice_id = ?`, [id]);
     for (const it of items) {
       if (!it.variant_id) continue;
-      run(`UPDATE variants SET stock = stock + ? WHERE id = ?`, [it.qty, it.variant_id]);
-      run(`INSERT INTO stock_moves (store_id, variant_id, qty, kind, ref, note, user_id) VALUES (?,?,?,?,?,?,?)`, [
+      await run(`UPDATE variants SET stock = stock + ? WHERE id = ?`, [it.qty, it.variant_id]);
+      await run(`INSERT INTO stock_moves (store_id, variant_id, qty, kind, ref, note, user_id) VALUES (?,?,?,?,?,?,?)`, [
         store.id, it.variant_id, it.qty, "return", inv.number, "Bill cancelled", user.id,
       ]);
     }
-    run(`UPDATE invoices SET status = 'cancelled' WHERE id = ?`, [id]);
+    await run(`UPDATE invoices SET status = 'cancelled' WHERE id = ?`, [id]);
   });
 
   revalidatePath("/app/invoices");

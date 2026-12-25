@@ -19,7 +19,7 @@ export default async function CustomersPage({ searchParams }) {
             COALESCE(SUM(CASE WHEN i.status = 'due' THEN i.total - i.paid ELSE 0 END),0) due,
             MAX(i.created_at) last_seen
        FROM customers c LEFT JOIN invoices i ON i.customer_id = c.id
-      WHERE c.store_id = ? ${q ? "AND (c.name LIKE ? OR c.phone LIKE ?)" : ""}
+      WHERE c.store_id = ? ${q ? "AND (c.name ILIKE ? OR c.phone ILIKE ?)" : ""}
       GROUP BY c.id ORDER BY spend DESC LIMIT 300`,
     q ? [store.id, like, like] : [store.id]
   );

@@ -25,7 +25,7 @@ export default async function InventoryPage({ searchParams }) {
        FROM variants v JOIN products p ON p.id = v.product_id
       WHERE v.store_id = ? AND p.active = 1
         ${filters[view] ?? filters.low}
-        ${q ? "AND (p.name LIKE ? OR v.sku LIKE ? OR v.color LIKE ? OR p.category LIKE ?)" : ""}
+        ${q ? "AND (p.name ILIKE ? OR v.sku ILIKE ? OR v.color ILIKE ? OR p.category ILIKE ?)" : ""}
       ORDER BY v.stock ASC, p.name ASC LIMIT 300`,
     q ? [store.id, like, like, like, like] : [store.id]
   );

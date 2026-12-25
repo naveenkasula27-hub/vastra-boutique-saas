@@ -26,13 +26,13 @@ export async function signupAction(_prev, formData) {
   while (await get(`SELECT id FROM stores WHERE slug = ?`, [slug])) slug = `${slug}-${++n}`;
 
   const storeId = await tx(async () => {
-    const s = run(
+    const s = await run(
       `INSERT INTO stores (name, slug, phone, city, state, state_code, invoice_prefix)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [storeName, slug, phone, city, state, STATE_CODES[state] || "36", "INV"]
     );
     const sid = Number(s.lastInsertRowid);
-    run(
+    await run(
       `INSERT INTO users (store_id, name, email, phone, password_hash, role)
        VALUES (?, ?, ?, ?, ?, 'owner')`,
       [sid, name, email, phone, hashPassword(password)]

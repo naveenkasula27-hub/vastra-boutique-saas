@@ -51,7 +51,7 @@ export async function createProductAction(_prev, formData) {
   const openingQty = Number(formData.get("opening_qty") || 0);
 
   const pid = await tx(async () => {
-    const r = run(
+    const r = await run(
       `INSERT INTO products (store_id, name, category, brand, hsn, fabric, gst_rate, cost_price, mrp, sell_price, low_stock, swatch)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
@@ -65,12 +65,12 @@ export async function createProductAction(_prev, formData) {
     for (const size of sizeList) {
       for (const color of colorList) {
         const sku = await makeSku(store.id, name, size, color);
-        const v = run(
+        const v = await run(
           `INSERT INTO variants (store_id, product_id, size, color, sku, stock) VALUES (?,?,?,?,?,?)`,
           [store.id, id, size, color, sku, openingQty]
         );
         if (openingQty > 0) {
-          run(
+          await run(
             `INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id) VALUES (?,?,?,?,?,?)`,
             [store.id, Number(v.lastInsertRowid), openingQty, "opening", "Opening stock", user.id]
           );
@@ -132,27 +132,27 @@ export async function addVariantsAction(_prev, formData) {
   await tx(async () => {
     for (const size of sizes) {
       for (const color of colors.length ? colors : [""]) {
-        const existing = get(
+        const existing = await get(
           `SELECT id, stock FROM variants WHERE store_id = ? AND product_id = ? AND size = ? AND color = ?`,
           [store.id, productId, size, color]
         );
         if (existing) {
           if (qty > 0) {
-            run(`UPDATE variants SET stock = stock + ? WHERE id = ?`, [qty, existing.id]);
-            run(
+            await run(`UPDATE variants SET stock = stock + ? WHERE id = ?`, [qty, existing.id]);
+            await run(
               `INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id) VALUES (?,?,?,?,?,?)`,
               [store.id, existing.id, qty, "purchase", "Stock added", user.id]
             );
           }
         } else {
           const sku = await makeSku(store.id, product.name, size, color);
-          const v = run(
+          const v = await run(
             `INSERT INTO variants (store_id, product_id, size, color, sku, stock) VALUES (?,?,?,?,?,?)`,
             [store.id, productId, size, color, sku, qty]
           );
           added++;
           if (qty > 0) {
-            run(
+            await run(
               `INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id) VALUES (?,?,?,?,?,?)`,
               [store.id, Number(v.lastInsertRowid), qty, "purchase", "New size added", user.id]
             );
@@ -181,8 +181,8 @@ export async function adjustStockAction(_prev, formData) {
   if (v.stock + qty < 0) return { error: `Only ${v.stock} in stock — cannot remove ${Math.abs(qty)}.` };
 
   await tx(async () => {
-    run(`UPDATE variants SET stock = stock + ? WHERE id = ?`, [qty, variantId]);
-    run(`INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id) VALUES (?,?,?,?,?,?)`, [
+    await run(`UPDATE variants SET stock = stock + ? WHERE id = ?`, [qty, variantId]);
+    await run(`INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id) VALUES (?,?,?,?,?,?)`, [
       store.id, variantId, qty, kind, note, user.id,
     ]);
   });
@@ -222,7 +222,7 @@ export async function searchVariants(term) {
     `SELECT v.id, v.sku, v.size, v.color, v.stock, p.id pid, p.name, p.sell_price, p.mrp, p.gst_rate, p.hsn, p.swatch, p.category
        FROM variants v JOIN products p ON p.id = v.product_id
       WHERE v.store_id = ? AND p.active = 1
-        AND (p.name LIKE ? OR v.sku LIKE ? OR p.category LIKE ? OR v.color LIKE ? OR v.barcode = ?)
+        AND (p.name ILIKE ? OR v.sku ILIKE ? OR p.category ILIKE ? OR v.color ILIKE ? OR v.barcode = ?)
       ORDER BY (v.stock > 0) DESC, p.name, v.size LIMIT 24`,
     [store.id, q, q, q, q, String(term).trim()]
   );
