@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+build
+
+# local database — each deployment keeps its own
+data/*.db
+data/*.db-journal
+data/*.db-shm
+data/*.db-wal
+
+.env*.local
+*.log
+.DS_Store

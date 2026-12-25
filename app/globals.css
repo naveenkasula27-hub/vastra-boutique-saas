@@ -1,0 +1,242 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-50: #f6f7f9;
+  --color-ink-100: #eceef2;
+  --color-ink-200: #d5dae3;
+  --color-ink-300: #b0b9c9;
+  --color-ink-400: #8492a9;
+  --color-ink-500: #65748e;
+  --color-ink-600: #505c75;
+  --color-ink-700: #424b5f;
+  --color-ink-800: #394151;
+  --color-ink-900: #0f1626;
+  --color-ink-950: #080d18;
+
+  --color-saffron-50: #fff8eb;
+  --color-saffron-100: #ffecc6;
+  --color-saffron-300: #ffc94d;
+  --color-saffron-400: #fbb01c;
+  --color-saffron-500: #ef9305;
+  --color-saffron-600: #d46d02;
+  --color-saffron-700: #b04e06;
+
+  --color-rose-brand: #e11d48;
+
+  --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(15 22 38 / 0.04), 0 8px 24px -12px rgb(15 22 38 / 0.14);
+  --shadow-lift: 0 2px 4px rgb(15 22 38 / 0.06), 0 18px 40px -16px rgb(15 22 38 / 0.26);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--color-ink-50);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- decorative backgrounds ---------- */
+.bg-dots {
+  background-image: radial-gradient(circle at 1px 1px, rgb(15 22 38 / 0.09) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+.bg-grid {
+  background-image: linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.glow-saffron::before {
+  content: "";
+  position: absolute;
+  inset: auto auto -30% -10%;
+  width: 46rem;
+  height: 46rem;
+  background: radial-gradient(circle, rgb(251 176 28 / 0.22), transparent 62%);
+  pointer-events: none;
+}
+.glow-rose::after {
+  content: "";
+  position: absolute;
+  inset: -20% -15% auto auto;
+  width: 40rem;
+  height: 40rem;
+  background: radial-gradient(circle, rgb(225 29 72 / 0.18), transparent 62%);
+  pointer-events: none;
+}
+
+/* ---------- components ---------- */
+.card {
+  background: #fff;
+  border: 1px solid var(--color-ink-100);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+}
+.card-lift {
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.card-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lift);
+  border-color: var(--color-ink-200);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.65rem;
+  padding: 0.6rem 1rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: all 0.18s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--color-ink-900);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--color-ink-800);
+  transform: translateY(-1px);
+}
+.btn-accent {
+  background: linear-gradient(135deg, var(--color-saffron-400), var(--color-saffron-600));
+  color: #221200;
+  box-shadow: 0 8px 20px -10px rgb(239 147 5 / 0.8);
+}
+.btn-accent:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+.btn-ghost {
+  background: #fff;
+  border: 1px solid var(--color-ink-200);
+  color: var(--color-ink-700);
+}
+.btn-ghost:hover {
+  border-color: var(--color-ink-400);
+  background: var(--color-ink-50);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+.input,
+.select,
+.textarea {
+  width: 100%;
+  border: 1px solid var(--color-ink-200);
+  background: #fff;
+  border-radius: 0.65rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.9rem;
+  color: var(--color-ink-900);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--color-saffron-400);
+  box-shadow: 0 0 0 3px rgb(251 176 28 / 0.18);
+}
+.label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-ink-500);
+  margin-bottom: 0.3rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table.data {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+table.data thead th {
+  text-align: left;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-500);
+  padding: 0.6rem 0.9rem;
+  background: var(--color-ink-50);
+  border-bottom: 1px solid var(--color-ink-100);
+  white-space: nowrap;
+}
+table.data tbody td {
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--color-ink-100);
+  vertical-align: middle;
+}
+table.data tbody tr:hover td {
+  background: var(--color-saffron-50);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- motion ---------- */
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes dash {
+  to { stroke-dashoffset: -200; }
+}
+.animate-floaty { animation: floaty 5s ease-in-out infinite; }
+.animate-rise { animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-dash { stroke-dasharray: 8 10; animation: dash 6s linear infinite; }
+.delay-1 { animation-delay: 0.08s; }
+.delay-2 { animation-delay: 0.16s; }
+.delay-3 { animation-delay: 0.24s; }
+.delay-4 { animation-delay: 0.32s; }
+.delay-5 { animation-delay: 0.4s; }
+.delay-6 { animation-delay: 0.48s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---------- print (invoice) ---------- */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  .card { box-shadow: none; border-color: #ddd; }
+  @page { margin: 12mm; }
+}
