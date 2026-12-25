@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
-import { all } from "@/lib/db";
-import { topSellers, deadStock, sizeMix, gstSummary } from "@/lib/queries";
+import {
+  topSellers, deadStock, sizeMix, gstSummary, monthlyTotals, salesByCategory,
+} from "@/lib/queries";
 import { inr, inrShort, round2 } from "@/lib/money";
 import { PageHeader, Section, Empty } from "@/components/ui";
 
@@ -13,34 +14,18 @@ export default async function ReportsPage({ searchParams }) {
   const now = new Date();
   const ym = sp?.ym || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-  const top = topSellers(store.id, 30, 10);
-  const dead = deadStock(store.id, 60, 10);
-  const sizes = sizeMix(store.id, 90);
-  const gst = gstSummary(store.id, ym);
-
-  const months = all(
-    `SELECT strftime('%Y-%m', created_at, 'localtime') ym,
-            COUNT(*) bills, COALESCE(SUM(total),0) sales, COALESCE(SUM(cgst + sgst + igst),0) tax
-       FROM invoices WHERE store_id = ? AND status != 'cancelled'
-      GROUP BY ym ORDER BY ym DESC LIMIT 12`,
-    [store.id]
-  );
-
-  const byCategory = all(
-    `SELECT COALESCE(NULLIF(p.category,''),'Uncategorised') category,
-            SUM(ii.qty) qty, SUM(ii.total) amt
-       FROM invoice_items ii
-       JOIN invoices i ON i.id = ii.invoice_id
-       LEFT JOIN variants v ON v.id = ii.variant_id
-       LEFT JOIN products p ON p.id = v.product_id
-      WHERE i.store_id = ? AND i.status != 'cancelled'
-      GROUP BY category ORDER BY amt DESC LIMIT 10`,
-    [store.id]
-  );
+  const [top, dead, sizes, gst, months, byCategory] = await Promise.all([
+    topSellers(store.id, 30, 10),
+    deadStock(store.id, 60, 10),
+    sizeMix(store.id, 90),
+    gstSummary(store.id, ym),
+    monthlyTotals(store.id, 12),
+    salesByCategory(store.id, 10),
+  ]);
 
   const sizeMax = sizes[0]?.qty || 1;
-  const gstTaxable = gst.reduce((s, g) => s + g.taxable, 0);
-  const gstTax = gst.reduce((s, g) => s + g.tax, 0);
+  const gstTaxable = gst.reduce((s, g) => s + Number(g.taxable), 0);
+  const gstTax = gst.reduce((s, g) => s + Number(g.tax), 0);
 
   return (
     <>

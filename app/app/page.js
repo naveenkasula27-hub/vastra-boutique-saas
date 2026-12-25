@@ -33,9 +33,11 @@ function Sparkline({ data }) {
 
 export default async function Dashboard() {
   const { store, user } = await requireSession();
-  const d = dashboard(store.id);
-  const low = lowStock(store.id, 6);
-  const top = topSellers(store.id, 30, 6);
+  const [d, low, top] = await Promise.all([
+    dashboard(store.id),
+    lowStock(store.id, 6),
+    topSellers(store.id, 30, 6),
+  ]);
 
   const delta =
     d.yesterday.sales > 0

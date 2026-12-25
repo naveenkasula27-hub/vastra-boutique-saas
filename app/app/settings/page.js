@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const { store, user } = await requireSession();
-  const staff = all(`SELECT * FROM users WHERE store_id = ? ORDER BY role, name`, [store.id]);
-  const counts = get(
+  const staff = await all(`SELECT * FROM users WHERE store_id = ? ORDER BY role, name`, [store.id]);
+  const counts = await get(
     `SELECT (SELECT COUNT(*) FROM products WHERE store_id = ?) products,
             (SELECT COUNT(*) FROM variants WHERE store_id = ?) variants,
             (SELECT COUNT(*) FROM invoices WHERE store_id = ?) invoices,

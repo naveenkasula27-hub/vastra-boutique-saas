@@ -13,7 +13,7 @@ export default async function ProductsPage({ searchParams }) {
   const q = (sp?.q || "").trim();
   const like = `%${q}%`;
 
-  const rows = all(
+  const rows = await all(
     `SELECT p.*,
             COUNT(v.id) variants,
             COALESCE(SUM(v.stock),0) stock

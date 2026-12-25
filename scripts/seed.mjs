@@ -1,49 +1,48 @@
 /**
  * Creates a demo boutique with designs, stock, customers and 45 days of bills.
- * Run:  npm run seed
+ * Run:  npm run seed      (after npm run migrate)
  */
 import crypto from "node:crypto";
-import { db, all, get, run, tx } from "../lib/db.js";
+import "../lib/env.js";
+import { pool, all, get, run, tx } from "../lib/db.js";
 
 const EMAIL = "demo@vastra.app";
 const PASSWORD = "demo12345";
+const SLUG = "meera-boutique-demo";
 
 function hash(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   return `scrypt:${salt}:${crypto.scryptSync(password, salt, 64).toString("hex")}`;
 }
-const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
-// wipe an earlier demo so the script can be re-run
-const old = get(`SELECT id FROM stores WHERE slug = 'meera-boutique-demo'`);
+// Re-runnable: drop the previous demo store. Everything else cascades off it.
+const old = await get(`SELECT id FROM stores WHERE slug = ?`, [SLUG]);
 if (old) {
-  run(`DELETE FROM stores WHERE id = ?`, [old.id]);
-  for (const t of ["products", "variants", "stock_moves", "customers", "invoices", "invoice_items", "counters", "suppliers"]) {
-    run(`DELETE FROM ${t} WHERE store_id = ?`, [old.id]);
-  }
+  await run(`DELETE FROM invoice_items WHERE store_id = ?`, [old.id]);
+  await run(`DELETE FROM stores WHERE id = ?`, [old.id]);
   console.log("Removed the previous demo store.");
 }
 
-const storeId = Number(
-  run(
-    `INSERT INTO stores (name, slug, gstin, phone, email, address, city, state, state_code, pincode, invoice_prefix, upi_id, plan)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [
-      "Meera Boutique", "meera-boutique-demo", "36ABCDE1234F1Z5", "9000012345", EMAIL,
-      "Shop 4, Nehru Nagar Main Road", "Hyderabad", "Telangana", "36", "500018", "MB", "meera@okaxis", "trial",
-    ]
-  ).lastInsertRowid
+const store = await get(
+  `INSERT INTO stores (name, slug, gstin, phone, email, address, city, state, state_code, pincode, invoice_prefix, upi_id, plan)
+   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+  [
+    "Meera Boutique", SLUG, "36ABCDE1234F1Z5", "9000012345", EMAIL,
+    "Shop 4, Nehru Nagar Main Road", "Hyderabad", "Telangana", "36", "500018", "MB", "meera@okaxis", "trial",
+  ]
 );
+const storeId = store.id;
 
-run(`INSERT INTO users (store_id, name, email, phone, password_hash, role) VALUES (?,?,?,?,?,?)`,
+await run(`INSERT INTO users (store_id, name, email, phone, password_hash, role) VALUES (?,?,?,?,?,?)`,
   [storeId, "Meera", EMAIL, "9000012345", hash(PASSWORD), "owner"]);
-run(`INSERT INTO users (store_id, name, email, password_hash, role) VALUES (?,?,?,?,?)`,
+await run(`INSERT INTO users (store_id, name, email, password_hash, role) VALUES (?,?,?,?,?)`,
   [storeId, "Lakshmi", "lakshmi@vastra.app", hash(PASSWORD), "cashier"]);
 
-const owner = get(`SELECT id FROM users WHERE store_id = ? AND role = 'owner'`, [storeId]).id;
-const cashier = get(`SELECT id FROM users WHERE store_id = ? AND role = 'cashier'`, [storeId]).id;
+const owner = (await get(`SELECT id FROM users WHERE store_id = ? AND role = 'owner'`, [storeId])).id;
+const cashier = (await get(`SELECT id FROM users WHERE store_id = ? AND role = 'cashier'`, [storeId])).id;
 
 const CATALOGUE = [
   ["Chanderi Silk Anarkali", "Anarkali", "Chanderi silk", 6204, 1450, 2450, 2999, ["S","M","L","XL"], ["Maroon","Indigo","Emerald"], "#9f1239"],
@@ -66,31 +65,31 @@ const sku = (name, size, color, n) =>
   `${name.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4)}-${size.toUpperCase().slice(0, 3)}-${(color || "NA").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3)}${n ? "-" + n : ""}`;
 
 const variantIds = [];
-tx(() => {
+await tx(async () => {
   for (const [name, category, fabric, hsn, cost, sell, mrp, sizes, colors, swatch] of CATALOGUE) {
     const gst = sell > 1000 ? 12 : 5;
-    const pid = Number(
-      run(
-        `INSERT INTO products (store_id, name, category, brand, hsn, fabric, gst_rate, cost_price, mrp, sell_price, low_stock, swatch)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [storeId, name, category, pick(["Surat wholesale", "Hyderabad local", "Jaipur unit", "Tirupur knit"]),
-         String(hsn), fabric, gst, cost, mrp, sell, 3, swatch]
-      ).lastInsertRowid
+    const p = await get(
+      `INSERT INTO products (store_id, name, category, brand, hsn, fabric, gst_rate, cost_price, mrp, sell_price, low_stock, swatch)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+      [storeId, name, category, pick(["Surat wholesale", "Hyderabad local", "Jaipur unit", "Tirupur knit"]),
+       String(hsn), fabric, gst, cost, mrp, sell, 3, swatch]
     );
     let n = 0;
     for (const size of sizes) {
       for (const color of colors) {
         const stock = randInt(0, 14);
-        const vid = Number(
-          run(`INSERT INTO variants (store_id, product_id, size, color, sku, stock) VALUES (?,?,?,?,?,?)`,
-            [storeId, pid, size, color, sku(name, size, color, n++), stock]).lastInsertRowid
+        const v = await get(
+          `INSERT INTO variants (store_id, product_id, size, color, sku, stock) VALUES (?,?,?,?,?,?) RETURNING id`,
+          [storeId, p.id, size, color, sku(name, size, color, n++), stock]
         );
         if (stock) {
-          run(`INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id, created_at)
-               VALUES (?,?,?,?,?,?, datetime('now','-50 day'))`,
-            [storeId, vid, stock, "opening", "Opening stock", owner]);
+          await run(
+            `INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id, created_at)
+             VALUES (?,?,?,?,?,?, now() - INTERVAL '50 days')`,
+            [storeId, v.id, stock, "opening", "Opening stock", owner]
+          );
         }
-        variantIds.push(vid);
+        variantIds.push(v.id);
       }
     }
   }
@@ -101,41 +100,38 @@ const CUSTOMERS = [
   ["Deepika Jain", "9966554433"], ["Rukmini Devi", "9885566778"], ["Haritha Naidu", "9000998877"],
   ["Farheen Begum", "9701234567"], ["Swapna Kumari", "9949887766"],
 ];
-const custIds = CUSTOMERS.map(
-  ([n, p]) => Number(run(`INSERT INTO customers (store_id, name, phone) VALUES (?,?,?)`, [storeId, n, p]).lastInsertRowid)
-);
+const custIds = [];
+for (const [n, ph] of CUSTOMERS) {
+  const c = await get(`INSERT INTO customers (store_id, name, phone) VALUES (?,?,?) RETURNING id`, [storeId, n, ph]);
+  custIds.push(c.id);
+}
 
 // ---- 45 days of bills -------------------------------------------------
-let counter = 0;
-const fy = (() => {
-  const y = new Date().getFullYear(), m = new Date().getMonth() + 1;
-  const yy = String(y).slice(2);
-  return m >= 4 ? `${yy}-${Number(yy) + 1}` : `${Number(yy) - 1}-${yy}`;
-})();
+const now = new Date();
+const yy = String(now.getFullYear()).slice(2);
+const fy = now.getMonth() + 1 >= 4 ? `${yy}-${Number(yy) + 1}` : `${Number(yy) - 1}-${yy}`;
 
-let billsMade = 0;
+let counter = 0;
 for (let dayAgo = 44; dayAgo >= 0; dayAgo--) {
   const isSunday = new Date(Date.now() - dayAgo * 864e5).getDay() === 0;
   const bills = isSunday ? randInt(4, 9) : randInt(1, 6);
+
   for (let b = 0; b < bills; b++) {
-    const lineCount = randInt(1, 3);
     const chosen = [];
-    for (let i = 0; i < lineCount; i++) {
+    for (let i = 0; i < randInt(1, 3); i++) {
       const vid = pick(variantIds);
-      if (chosen.some((c) => c.vid === vid)) continue;
-      const v = get(
-        `SELECT v.*, p.name, p.hsn, p.gst_rate, p.sell_price FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?`,
+      if (chosen.some((c) => c.v.id === vid)) continue;
+      const v = await get(
+        `SELECT v.*, p.name, p.hsn, p.gst_rate, p.sell_price
+           FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?`,
         [vid]
       );
       if (!v || v.stock < 1) continue;
-      chosen.push({ vid, v, qty: Math.min(v.stock, randInt(1, 2)) });
+      chosen.push({ v, qty: Math.min(v.stock, randInt(1, 2)) });
     }
     if (!chosen.length) continue;
 
-    const lines = chosen.map((c) => {
-      const gross = r2(c.v.sell_price * c.qty);
-      return { ...c, price: c.v.sell_price, gross };
-    });
+    const lines = chosen.map((c) => ({ ...c, price: Number(c.v.sell_price), gross: r2(c.v.sell_price * c.qty) }));
     const grossTotal = r2(lines.reduce((s, l) => s + l.gross, 0));
     const discount = Math.random() < 0.35 ? r2(Math.min(grossTotal * 0.1, randInt(50, 400))) : 0;
     const payable = r2(grossTotal - discount);
@@ -144,7 +140,7 @@ for (let dayAgo = 44; dayAgo >= 0; dayAgo--) {
     for (const l of lines) {
       const share = grossTotal > 0 ? l.gross / grossTotal : 0;
       l.net = r2(l.gross - discount * share);
-      l.taxable = r2(l.net / (1 + l.v.gst_rate / 100));
+      l.taxable = r2(l.net / (1 + Number(l.v.gst_rate) / 100));
       l.tax = r2(l.net - l.taxable);
       taxable = r2(taxable + l.taxable);
       tax = r2(tax + l.tax);
@@ -153,59 +149,67 @@ for (let dayAgo = 44; dayAgo >= 0; dayAgo--) {
     const mode = pick(["cash", "upi", "upi", "card", "cash", "due"]);
     const status = mode === "due" ? "due" : "paid";
     const number = `MB/${fy}/${String(++counter).padStart(4, "0")}`;
-    const when = `datetime('now','-${dayAgo} day','+${randInt(10, 20)} hour','+${randInt(0, 59)} minute')`;
-    const customerId = Math.random() < 0.6 ? pick(custIds) : null;
+    const minutesAgo = dayAgo * 1440 - randInt(600, 1200);
     const uid = Math.random() < 0.5 ? owner : cashier;
+    const customerId = Math.random() < 0.6 ? pick(custIds) : null;
 
-    tx(() => {
-      const iid = Number(
-        db.prepare(
-          `INSERT INTO invoices (store_id, number, customer_id, subtotal, discount, taxable, cgst, sgst, igst, total, paid, payment_mode, status, user_id, created_at)
-           VALUES (?,?,?,?,?,?,?,?,0,?,?,?,?,?, ${when})`
-        ).run(storeId, number, customerId, grossTotal, discount, taxable, cgst, sgst, payable,
-              status === "due" ? 0 : payable, mode, status, uid).lastInsertRowid
+    await tx(async () => {
+      const inv = await get(
+        `INSERT INTO invoices (store_id, number, customer_id, subtotal, discount, taxable, cgst, sgst, igst, total, paid, payment_mode, status, user_id, created_at)
+         VALUES (?,?,?,?,?,?,?,?,0,?,?,?,?,?, now() - make_interval(mins => ?)) RETURNING id`,
+        [storeId, number, customerId, grossTotal, discount, taxable, cgst, sgst, payable,
+         status === "due" ? 0 : payable, mode, status, uid, minutesAgo]
       );
       for (const l of lines) {
-        run(
+        await run(
           `INSERT INTO invoice_items (store_id, invoice_id, variant_id, name, sku, size, color, hsn, gst_rate, qty, price, line_discount, taxable, tax, total)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,?)`,
-          [storeId, iid, l.v.id, l.v.name, l.v.sku, l.v.size, l.v.color, l.v.hsn, l.v.gst_rate,
+          [storeId, inv.id, l.v.id, l.v.name, l.v.sku, l.v.size, l.v.color, l.v.hsn, l.v.gst_rate,
            l.qty, l.price, l.taxable, l.tax, l.net]
         );
-        run(`UPDATE variants SET stock = stock - ? WHERE id = ?`, [l.qty, l.v.id]);
-        db.prepare(
-          `INSERT INTO stock_moves (store_id, variant_id, qty, kind, ref, user_id, created_at) VALUES (?,?,?,?,?,?, ${when})`
-        ).run(storeId, l.v.id, -l.qty, "sale", number, uid);
+        await run(`UPDATE variants SET stock = stock - ? WHERE id = ?`, [l.qty, l.v.id]);
+        await run(
+          `INSERT INTO stock_moves (store_id, variant_id, qty, kind, ref, user_id, created_at)
+           VALUES (?,?,?,?,?,?, now() - make_interval(mins => ?))`,
+          [storeId, l.v.id, -l.qty, "sale", number, uid, minutesAgo]
+        );
       }
-      billsMade++;
     });
   }
 }
 
-run(`INSERT INTO counters (store_id, key, value) VALUES (?, 'invoice', ?)
-     ON CONFLICT(store_id, key) DO UPDATE SET value = excluded.value`, [storeId, counter]);
+await run(
+  `INSERT INTO counters (store_id, key, value) VALUES (?, 'invoice', ?)
+   ON CONFLICT (store_id, key) DO UPDATE SET value = EXCLUDED.value`,
+  [storeId, counter]
+);
 
-// top up a few lines so the shop is not empty
+// Top a few empty rows back up so the shop is not bare.
 for (const vid of variantIds) {
-  const v = get(`SELECT stock FROM variants WHERE id = ?`, [vid]);
+  const v = await get(`SELECT stock FROM variants WHERE id = ?`, [vid]);
   if (v.stock <= 0 && Math.random() < 0.6) {
     const add = randInt(2, 10);
-    run(`UPDATE variants SET stock = stock + ? WHERE id = ?`, [add, vid]);
-    run(`INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id, created_at)
-         VALUES (?,?,?,?,?,?, datetime('now','-2 day'))`, [storeId, vid, add, "purchase", "Restocked", owner]);
+    await run(`UPDATE variants SET stock = stock + ? WHERE id = ?`, [add, vid]);
+    await run(
+      `INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id, created_at)
+       VALUES (?,?,?,?,?,?, now() - INTERVAL '2 days')`,
+      [storeId, vid, add, "purchase", "Restocked", owner]
+    );
   }
 }
 
-const summary = get(
-  `SELECT (SELECT COUNT(*) FROM products WHERE store_id = ?) p,
-          (SELECT COUNT(*) FROM variants WHERE store_id = ?) v,
-          (SELECT COUNT(*) FROM invoices WHERE store_id = ?) i,
-          (SELECT COALESCE(SUM(total),0) FROM invoices WHERE store_id = ?) t`,
-  [storeId, storeId, storeId, storeId]
+const s = await get(
+  `SELECT (SELECT COUNT(*) FROM products WHERE store_id = $1) p,
+          (SELECT COUNT(*) FROM variants WHERE store_id = $1) v,
+          (SELECT COUNT(*) FROM invoices WHERE store_id = $1) i,
+          (SELECT COALESCE(SUM(total),0) FROM invoices WHERE store_id = $1) t`,
+  [storeId]
 );
 
 console.log(`\nDemo store ready — Meera Boutique`);
 console.log(`  login     ${EMAIL} / ${PASSWORD}`);
-console.log(`  designs   ${summary.p}  ·  size rows ${summary.v}`);
-console.log(`  bills     ${summary.i}  ·  billed ₹${summary.t.toLocaleString("en-IN")}`);
+console.log(`  designs   ${s.p}  ·  size rows ${s.v}`);
+console.log(`  bills     ${s.i}  ·  billed ₹${Number(s.t).toLocaleString("en-IN")}`);
 console.log(`  cashier   lakshmi@vastra.app / ${PASSWORD}\n`);
+
+await pool.end();

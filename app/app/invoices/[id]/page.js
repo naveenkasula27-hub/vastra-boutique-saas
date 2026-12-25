@@ -15,12 +15,12 @@ export default async function InvoiceView({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
 
-  const inv = get(`SELECT * FROM invoices WHERE id = ? AND store_id = ?`, [Number(id), store.id]);
+  const inv = await get(`SELECT * FROM invoices WHERE id = ? AND store_id = ?`, [Number(id), store.id]);
   if (!inv) notFound();
 
-  const items = all(`SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY id`, [inv.id]);
-  const cust = inv.customer_id ? get(`SELECT * FROM customers WHERE id = ?`, [inv.customer_id]) : null;
-  const seller = inv.user_id ? get(`SELECT name FROM users WHERE id = ?`, [inv.user_id]) : null;
+  const items = await all(`SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY id`, [inv.id]);
+  const cust = inv.customer_id ? await get(`SELECT * FROM customers WHERE id = ?`, [inv.customer_id]) : null;
+  const seller = inv.user_id ? await get(`SELECT name FROM users WHERE id = ?`, [inv.user_id]) : null;
 
   const taxGroups = Object.values(
     items.reduce((acc, it) => {

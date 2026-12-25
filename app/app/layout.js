@@ -10,11 +10,11 @@ import {
 export default async function AppLayout({ children }) {
   const { user, store } = await requireSession();
 
-  const low = get(
+  const low = (await get(
     `SELECT COUNT(*) c FROM variants v JOIN products p ON p.id = v.product_id
       WHERE v.store_id = ? AND p.active = 1 AND v.stock <= p.low_stock`,
     [store.id]
-  ).c;
+  )).c;
 
   const nav = [
     { href: "/app", label: "Dashboard", icon: <IconHome />, exact: true },

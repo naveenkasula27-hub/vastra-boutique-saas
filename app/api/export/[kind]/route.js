@@ -19,7 +19,7 @@ export async function GET(_req, { params }) {
 
   let rows = [];
   if (kind === "products") {
-    rows = all(
+    rows = await all(
       `SELECT p.name, p.category, p.brand, p.fabric, p.hsn, p.gst_rate, p.cost_price, p.mrp, p.sell_price,
               v.sku, v.size, v.color, v.stock
          FROM products p JOIN variants v ON v.product_id = p.id
@@ -27,7 +27,7 @@ export async function GET(_req, { params }) {
       [sid]
     );
   } else if (kind === "invoices") {
-    rows = all(
+    rows = await all(
       `SELECT i.number, i.created_at, c.name AS customer, c.phone, i.subtotal, i.discount,
               i.taxable, i.cgst, i.sgst, i.total, i.paid, i.payment_mode, i.status
          FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
@@ -35,7 +35,7 @@ export async function GET(_req, { params }) {
       [sid]
     );
   } else if (kind === "items") {
-    rows = all(
+    rows = await all(
       `SELECT i.number, i.created_at, ii.name, ii.sku, ii.size, ii.color, ii.hsn, ii.gst_rate,
               ii.qty, ii.price, ii.line_discount, ii.taxable, ii.tax, ii.total
          FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id
@@ -43,7 +43,7 @@ export async function GET(_req, { params }) {
       [sid]
     );
   } else if (kind === "customers") {
-    rows = all(`SELECT name, phone, email, created_at FROM customers WHERE store_id = ? ORDER BY name`, [sid]);
+    rows = await all(`SELECT name, phone, email, created_at FROM customers WHERE store_id = ? ORDER BY name`, [sid]);
   } else {
     return new Response("Unknown export", { status: 404 });
   }

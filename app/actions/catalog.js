@@ -13,11 +13,11 @@ function slugCode(s, n = 3) {
     .padEnd(n, "X");
 }
 
-function makeSku(storeId, productName, size, color) {
+async function makeSku(storeId, productName, size, color) {
   const base = `${slugCode(productName, 4)}-${slugCode(size, 3)}-${slugCode(color || "NA", 3)}`;
   let sku = base;
   let i = 1;
-  while (get(`SELECT id FROM variants WHERE store_id = ? AND sku = ?`, [storeId, sku])) {
+  while (await get(`SELECT id FROM variants WHERE store_id = ? AND sku = ?`, [storeId, sku])) {
     sku = `${base}-${++i}`;
   }
   return sku;
@@ -50,7 +50,7 @@ export async function createProductAction(_prev, formData) {
     .filter(Boolean);
   const openingQty = Number(formData.get("opening_qty") || 0);
 
-  const pid = tx(() => {
+  const pid = await tx(async () => {
     const r = run(
       `INSERT INTO products (store_id, name, category, brand, hsn, fabric, gst_rate, cost_price, mrp, sell_price, low_stock, swatch)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -64,7 +64,7 @@ export async function createProductAction(_prev, formData) {
     const colorList = colors.length ? colors : [""];
     for (const size of sizeList) {
       for (const color of colorList) {
-        const sku = makeSku(store.id, name, size, color);
+        const sku = await makeSku(store.id, name, size, color);
         const v = run(
           `INSERT INTO variants (store_id, product_id, size, color, sku, stock) VALUES (?,?,?,?,?,?)`,
           [store.id, id, size, color, sku, openingQty]
@@ -87,10 +87,10 @@ export async function createProductAction(_prev, formData) {
 export async function updateProductAction(_prev, formData) {
   const { store } = await requireSession();
   const id = Number(formData.get("id"));
-  const p = get(`SELECT id FROM products WHERE id = ? AND store_id = ?`, [id, store.id]);
+  const p = await get(`SELECT id FROM products WHERE id = ? AND store_id = ?`, [id, store.id]);
   if (!p) return { error: "Design not found." };
 
-  run(
+  await run(
     `UPDATE products SET name=?, category=?, brand=?, hsn=?, fabric=?, gst_rate=?, cost_price=?, mrp=?, sell_price=?, low_stock=?, swatch=?
       WHERE id = ? AND store_id = ?`,
     [
@@ -117,7 +117,7 @@ export async function updateProductAction(_prev, formData) {
 export async function addVariantsAction(_prev, formData) {
   const { store, user } = await requireSession();
   const productId = Number(formData.get("product_id"));
-  const product = get(`SELECT * FROM products WHERE id = ? AND store_id = ?`, [productId, store.id]);
+  const product = await get(`SELECT * FROM products WHERE id = ? AND store_id = ?`, [productId, store.id]);
   if (!product) return { error: "Design not found." };
 
   const sizes = formData.getAll("sizes").map(String);
@@ -129,7 +129,7 @@ export async function addVariantsAction(_prev, formData) {
   if (!sizes.length) return { error: "Pick at least one size." };
 
   let added = 0;
-  tx(() => {
+  await tx(async () => {
     for (const size of sizes) {
       for (const color of colors.length ? colors : [""]) {
         const existing = get(
@@ -145,7 +145,7 @@ export async function addVariantsAction(_prev, formData) {
             );
           }
         } else {
-          const sku = makeSku(store.id, product.name, size, color);
+          const sku = await makeSku(store.id, product.name, size, color);
           const v = run(
             `INSERT INTO variants (store_id, product_id, size, color, sku, stock) VALUES (?,?,?,?,?,?)`,
             [store.id, productId, size, color, sku, qty]
@@ -175,12 +175,12 @@ export async function adjustStockAction(_prev, formData) {
   const kind = String(formData.get("kind") || (dir === "out" ? "adjust-out" : "purchase"));
   const note = String(formData.get("note") || "");
 
-  const v = get(`SELECT * FROM variants WHERE id = ? AND store_id = ?`, [variantId, store.id]);
+  const v = await get(`SELECT * FROM variants WHERE id = ? AND store_id = ?`, [variantId, store.id]);
   if (!v) return { error: "Item not found." };
   if (!qty) return { error: "Enter a quantity." };
   if (v.stock + qty < 0) return { error: `Only ${v.stock} in stock — cannot remove ${Math.abs(qty)}.` };
 
-  tx(() => {
+  await tx(async () => {
     run(`UPDATE variants SET stock = stock + ? WHERE id = ?`, [qty, variantId]);
     run(`INSERT INTO stock_moves (store_id, variant_id, qty, kind, note, user_id) VALUES (?,?,?,?,?,?)`, [
       store.id, variantId, qty, kind, note, user.id,
@@ -195,13 +195,13 @@ export async function adjustStockAction(_prev, formData) {
 export async function deleteVariantAction(formData) {
   const { store } = await requireSession();
   const variantId = Number(formData.get("variant_id"));
-  const v = get(`SELECT * FROM variants WHERE id = ? AND store_id = ?`, [variantId, store.id]);
+  const v = await get(`SELECT * FROM variants WHERE id = ? AND store_id = ?`, [variantId, store.id]);
   if (!v) return;
-  const sold = get(`SELECT COUNT(*) c FROM invoice_items WHERE variant_id = ?`, [variantId]).c;
+  const sold = (await get(`SELECT COUNT(*) c FROM invoice_items WHERE variant_id = ?`, [variantId])).c;
   if (sold > 0) {
-    run(`UPDATE variants SET stock = 0 WHERE id = ?`, [variantId]);
+    await run(`UPDATE variants SET stock = 0 WHERE id = ?`, [variantId]);
   } else {
-    run(`DELETE FROM variants WHERE id = ?`, [variantId]);
+    await run(`DELETE FROM variants WHERE id = ?`, [variantId]);
   }
   revalidatePath(`/app/products/${v.product_id}`);
 }
@@ -209,7 +209,7 @@ export async function deleteVariantAction(formData) {
 export async function toggleProductAction(formData) {
   const { store } = await requireSession();
   const id = Number(formData.get("id"));
-  run(`UPDATE products SET active = 1 - active WHERE id = ? AND store_id = ?`, [id, store.id]);
+  await run(`UPDATE products SET active = 1 - active WHERE id = ? AND store_id = ?`, [id, store.id]);
   revalidatePath("/app/products");
   revalidatePath(`/app/products/${id}`);
 }
@@ -218,7 +218,7 @@ export async function searchVariants(term) {
   const { store } = await requireSession();
   const q = `%${(term || "").trim()}%`;
   if (!term || term.trim().length < 1) return [];
-  return all(
+  return await all(
     `SELECT v.id, v.sku, v.size, v.color, v.stock, p.id pid, p.name, p.sell_price, p.mrp, p.gst_rate, p.hsn, p.swatch, p.category
        FROM variants v JOIN products p ON p.id = v.product_id
       WHERE v.store_id = ? AND p.active = 1

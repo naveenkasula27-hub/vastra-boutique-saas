@@ -12,7 +12,7 @@ export default async function CustomersPage({ searchParams }) {
   const q = (sp?.q || "").trim();
   const like = `%${q}%`;
 
-  const rows = all(
+  const rows = await all(
     `SELECT c.*,
             COUNT(i.id) bills,
             COALESCE(SUM(CASE WHEN i.status != 'cancelled' THEN i.total ELSE 0 END),0) spend,

@@ -20,7 +20,7 @@ export default async function InventoryPage({ searchParams }) {
     all: ``,
   };
 
-  const rows = all(
+  const rows = await all(
     `SELECT v.*, p.name, p.low_stock, p.cost_price, p.sell_price, p.category, p.swatch, p.id pid
        FROM variants v JOIN products p ON p.id = v.product_id
       WHERE v.store_id = ? AND p.active = 1
@@ -30,7 +30,7 @@ export default async function InventoryPage({ searchParams }) {
     q ? [store.id, like, like, like, like] : [store.id]
   );
 
-  const totals = get(
+  const totals = await get(
     `SELECT COALESCE(SUM(v.stock),0) units,
             COALESCE(SUM(v.stock * p.cost_price),0) cost,
             COALESCE(SUM(v.stock * p.sell_price),0) retail,
@@ -41,7 +41,7 @@ export default async function InventoryPage({ searchParams }) {
     [store.id]
   );
 
-  const moves = all(
+  const moves = await all(
     `SELECT sm.*, v.size, v.color, v.sku, p.name, u.name uname
        FROM stock_moves sm
        JOIN variants v ON v.id = sm.variant_id

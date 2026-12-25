@@ -14,16 +14,16 @@ export default async function ProductDetail({ params }) {
   const { id } = await params;
   const pid = Number(id);
 
-  const product = get(`SELECT * FROM products WHERE id = ? AND store_id = ?`, [pid, store.id]);
+  const product = await get(`SELECT * FROM products WHERE id = ? AND store_id = ?`, [pid, store.id]);
   if (!product) notFound();
 
-  const variants = all(
+  const variants = await all(
     `SELECT * FROM variants WHERE product_id = ? AND store_id = ? ORDER BY color, 
        CASE size WHEN 'XS' THEN 1 WHEN 'S' THEN 2 WHEN 'M' THEN 3 WHEN 'L' THEN 4
                  WHEN 'XL' THEN 5 WHEN 'XXL' THEN 6 WHEN '3XL' THEN 7 ELSE 8 END`,
     [pid, store.id]
   );
-  const moves = all(
+  const moves = await all(
     `SELECT sm.*, v.size, v.color, u.name uname
        FROM stock_moves sm JOIN variants v ON v.id = sm.variant_id
        LEFT JOIN users u ON u.id = sm.user_id
@@ -31,7 +31,7 @@ export default async function ProductDetail({ params }) {
       ORDER BY sm.id DESC LIMIT 25`,
     [pid, store.id]
   );
-  const sold = get(
+  const sold = await get(
     `SELECT COALESCE(SUM(ii.qty),0) qty, COALESCE(SUM(ii.total),0) amt
        FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id
       WHERE ii.variant_id IN (SELECT id FROM variants WHERE product_id = ?) AND i.status != 'cancelled'`,

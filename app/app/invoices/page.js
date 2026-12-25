@@ -31,7 +31,7 @@ export default async function InvoicesPage({ searchParams }) {
     args.push(status);
   }
 
-  const rows = all(
+  const rows = await all(
     `SELECT i.*, c.name cname, c.phone cphone, u.name uname,
             (SELECT COALESCE(SUM(qty),0) FROM invoice_items WHERE invoice_id = i.id) pieces
        FROM invoices i
@@ -42,10 +42,10 @@ export default async function InvoicesPage({ searchParams }) {
     args
   );
 
-  const sum = get(
+  const sum = (await get(
     `SELECT COALESCE(SUM(total),0) t FROM invoices WHERE store_id = ? AND status != 'cancelled'`,
     [store.id]
-  ).t;
+  )).t;
 
   return (
     <>

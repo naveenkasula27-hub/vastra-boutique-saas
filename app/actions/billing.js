@@ -24,7 +24,7 @@ export async function createInvoiceAction(payload) {
   // Load and validate every line against live stock.
   const lines = [];
   for (const it of items) {
-    const v = get(
+    const v = await get(
       `SELECT v.*, p.name, p.hsn, p.gst_rate, p.sell_price
          FROM variants v JOIN products p ON p.id = v.product_id
         WHERE v.id = ? AND v.store_id = ?`,
@@ -67,13 +67,13 @@ export async function createInvoiceAction(payload) {
   const phone = String(payload?.customer?.phone || "").replace(/\s/g, "");
   const cname = String(payload?.customer?.name || "").trim();
   if (phone || cname) {
-    const existing = phone ? get(`SELECT * FROM customers WHERE store_id = ? AND phone = ?`, [store.id, phone]) : null;
+    const existing = phone ? await get(`SELECT * FROM customers WHERE store_id = ? AND phone = ?`, [store.id, phone]) : null;
     if (existing) {
       customerId = existing.id;
       if (cname && cname !== existing.name)
-        run(`UPDATE customers SET name = ? WHERE id = ?`, [cname, existing.id]);
+        await run(`UPDATE customers SET name = ? WHERE id = ?`, [cname, existing.id]);
     } else {
-      const r = run(`INSERT INTO customers (store_id, name, phone) VALUES (?,?,?)`, [
+      const r = await run(`INSERT INTO customers (store_id, name, phone) VALUES (?,?,?)`, [
         store.id, cname || "Walk-in", phone,
       ]);
       customerId = Number(r.lastInsertRowid);
@@ -82,7 +82,7 @@ export async function createInvoiceAction(payload) {
 
   let invoiceId, number;
   try {
-    invoiceId = tx(() => {
+    invoiceId = await tx(async () => {
       number = nextNumber(store.id, "invoice", store.invoice_prefix || "INV");
       const r = run(
         `INSERT INTO invoices (store_id, number, customer_id, subtotal, discount, taxable, cgst, sgst, igst, total, paid, payment_mode, status, note, user_id)
@@ -122,10 +122,10 @@ export async function createInvoiceAction(payload) {
 export async function cancelInvoiceAction(formData) {
   const { store, user } = await requireSession();
   const id = Number(formData.get("id"));
-  const inv = get(`SELECT * FROM invoices WHERE id = ? AND store_id = ?`, [id, store.id]);
+  const inv = await get(`SELECT * FROM invoices WHERE id = ? AND store_id = ?`, [id, store.id]);
   if (!inv || inv.status === "cancelled") return;
 
-  tx(() => {
+  await tx(async () => {
     const items = all(`SELECT * FROM invoice_items WHERE invoice_id = ?`, [id]);
     for (const it of items) {
       if (!it.variant_id) continue;
@@ -145,9 +145,9 @@ export async function cancelInvoiceAction(formData) {
 export async function settleDueAction(formData) {
   const { store } = await requireSession();
   const id = Number(formData.get("id"));
-  const inv = get(`SELECT * FROM invoices WHERE id = ? AND store_id = ?`, [id, store.id]);
+  const inv = await get(`SELECT * FROM invoices WHERE id = ? AND store_id = ?`, [id, store.id]);
   if (!inv || inv.status !== "due") return;
-  run(`UPDATE invoices SET paid = total, status = 'paid' WHERE id = ?`, [id]);
+  await run(`UPDATE invoices SET paid = total, status = 'paid' WHERE id = ?`, [id]);
   revalidatePath(`/app/invoices/${id}`);
   revalidatePath("/app/invoices");
   revalidatePath("/app");
