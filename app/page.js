@@ -2,6 +2,19 @@ import Link from "next/link";
 import CountUp from "@/components/CountUp";
 import { currentSession } from "@/lib/auth";
 
+/* ---------------------------------------------------------------
+   Fill these in before sharing the site. Nothing else needs editing.
+   phone: digits only, with the 91 country code, e.g. "919876543210"
+   --------------------------------------------------------------- */
+const CONTACT = {
+  phone: "",                       // WhatsApp + call button. Empty = buttons hidden.
+  email: "",                       // Email button. Empty = button hidden.
+  by: "UnityWebWorks",             // Who is behind it, shown under the card.
+};
+
+const waLink = (text) =>
+  CONTACT.phone ? `https://wa.me/${CONTACT.phone}?text=${encodeURIComponent(text)}` : null;
+
 const features = [
   {
     t: "Size & colour stock that is actually right",
@@ -79,7 +92,7 @@ export default async function Landing() {
           <nav className="hidden items-center gap-7 text-sm font-medium text-ink-600 md:flex">
             <a href="#features" className="hover:text-ink-900">Features</a>
             <a href="#screens" className="hover:text-ink-900">Inside</a>
-            <a href="#pricing" className="hover:text-ink-900">Pricing</a>
+            <a href="#demo" className="hover:text-ink-900">Get it set up</a>
             <a href="#faq" className="hover:text-ink-900">FAQ</a>
           </nav>
           <div className="flex items-center gap-2">
@@ -324,45 +337,113 @@ export default async function Landing() {
         </div>
       </section>
 
-      {/* ================= PRICING ================= */}
-      <section id="pricing" className="relative overflow-hidden bg-ink-50 py-20">
+      {/* ================= GET IT SET UP ================= */}
+      <section id="demo" className="relative overflow-hidden bg-ink-50 py-20">
         <div className="absolute inset-0 bg-dots opacity-60" />
         <div className="relative mx-auto max-w-5xl px-5">
           <div className="text-center">
-            <span className="chip bg-ink-900 text-saffron-400">Pricing</span>
+            <span className="chip bg-ink-900 text-saffron-400">Get it set up</span>
             <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
-              One shop or twenty, priced plainly
+              Set up for your shop, not sold off a shelf
             </h2>
-            <p className="mt-3 text-ink-500">Monthly. Cancel whenever. GST invoice given.</p>
+            <p className="mx-auto mt-3 max-w-xl text-ink-500">
+              Your shop gets its own store inside Vastra — your designs, your sizes, your bill
+              numbering, your GSTIN. Walk through it first, then decide.
+            </p>
           </div>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {[
-              { n: "Starter", p: "₹499", s: "/month", d: "One counter, one user", f: ["Up to 300 designs", "Size &amp; colour stock", "GST billing &amp; print", "Customer book", "Daily dashboard"] },
-              { n: "Boutique", p: "₹999", s: "/month", d: "The usual choice", f: ["Unlimited designs", "Up to 5 staff logins", "Low &amp; dead stock reports", "Purchase &amp; supplier log", "Month-wise GST summary", "WhatsApp-ready bills"], best: true },
-              { n: "Chain", p: "₹2,499", s: "/month", d: "Several shops", f: ["Everything in Boutique", "Multiple store branches", "Branch-wise comparison", "Priority support", "Onboarding &amp; data entry help"] },
-            ].map((pl, i) => (
-              <div key={pl.n} className={`card card-lift animate-rise delay-${i + 1} relative p-6 ${pl.best ? "ring-2 ring-saffron-400" : ""}`}>
-                {pl.best && (
-                  <span className="absolute -top-3 left-6 chip bg-saffron-400 text-ink-900">Most picked</span>
-                )}
-                <h3 className="text-lg font-extrabold">{pl.n}</h3>
-                <p className="text-sm text-ink-500">{pl.d}</p>
-                <p className="mt-4 text-3xl font-extrabold">
-                  {pl.p}<span className="text-sm font-semibold text-ink-400">{pl.s}</span>
+
+          <div className="mt-10 grid gap-5 lg:grid-cols-5">
+            {/* what happens */}
+            <div className="card animate-rise p-7 lg:col-span-3">
+              <h3 className="text-lg font-extrabold">How it goes</h3>
+              <ol className="mt-5 space-y-5">
+                {[
+                  ["A look at the demo shop", "Fifteen minutes. A real shop's worth of designs, stock and bills, so you can see it working rather than read about it."],
+                  ["Your stock goes in", "Designs, sizes, colours and opening counts. Bring a list, a notebook photo or an old Excel sheet — whatever you have."],
+                  ["Your bill header", "Shop name, address, GSTIN and bill numbering set to your financial year. Print one and check it against your current bill book."],
+                  ["Counter staff get logins", "Each person their own. Bills carry the name of whoever made them."],
+                ].map(([t, d], i) => (
+                  <li key={t} className="flex gap-4">
+                    <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-saffron-400 text-sm font-extrabold text-ink-900">
+                      {i + 1}
+                    </span>
+                    <span>
+                      <span className="block font-bold">{t}</span>
+                      <span className="mt-0.5 block text-sm text-ink-500">{d}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            {/* talk to us */}
+            <div className="card-lift animate-rise delay-2 relative overflow-hidden rounded-2xl border border-ink-800 bg-ink-900 p-7 text-white shadow-lg lg:col-span-2">
+              <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-saffron-400/20 blur-3xl" />
+              <div className="relative">
+                <h3 className="text-lg font-extrabold">Have a look first</h3>
+                <p className="mt-2 text-sm text-ink-300">
+                  Open the demo shop right now — no form, no card. Or send a message and we will
+                  set your shop up with you.
                 </p>
-                <ul className="mt-5 space-y-2 text-sm text-ink-600">
-                  {pl.f.map((x) => (
-                    <li key={x} className="flex gap-2">
-                      <span className="mt-0.5 text-saffron-600">✓</span>
-                      <span dangerouslySetInnerHTML={{ __html: x }} />
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/signup" className={`btn mt-6 w-full ${pl.best ? "btn-accent" : "btn-ghost"}`}>
-                  Start free trial
+
+                <Link href="/login" className="btn btn-accent mt-6 w-full">
+                  Open the demo shop
                 </Link>
+                <p className="mt-2 text-center text-xs text-ink-400">
+                  demo@vastra.app · demo12345
+                </p>
+
+                {(waLink("Hello, I run a boutique and would like to see Vastra.") || CONTACT.email) && (
+                  <div className="mt-6 space-y-2 border-t border-white/10 pt-6">
+                    {waLink("Hello, I run a boutique and would like to see Vastra.") && (
+                      <a
+                        href={waLink("Hello, I run a boutique and would like to see Vastra.")}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-ghost w-full border-white/20 bg-white/5 text-white hover:bg-white/10"
+                      >
+                        Message on WhatsApp
+                      </a>
+                    )}
+                    {CONTACT.email && (
+                      <a
+                        href={`mailto:${CONTACT.email}?subject=Vastra for my boutique`}
+                        className="btn btn-ghost w-full border-white/20 bg-white/5 text-white hover:bg-white/10"
+                      >
+                        Send an email
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                <p className="mt-6 text-xs text-ink-400">
+                  Built and looked after by {CONTACT.by}.
+                </p>
               </div>
-            ))}
+            </div>
+          </div>
+
+          {/* what is included */}
+          <div className="card mt-5 animate-rise delay-3 p-7">
+            <h3 className="text-lg font-extrabold">What your shop gets</h3>
+            <div className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                "Designs with size &amp; colour grids",
+                "GST bills, printed or on WhatsApp",
+                "5% and 12% apparel slabs handled",
+                "Bill numbering by financial year",
+                "Customer book with dues",
+                "Low stock and dead stock lists",
+                "Day, month and category reports",
+                "A login for each counter person",
+                "Your data exportable to CSV",
+              ].map((x) => (
+                <div key={x} className="flex gap-2 text-sm text-ink-600">
+                  <span className="mt-0.5 text-saffron-600">✓</span>
+                  <span dangerouslySetInnerHTML={{ __html: x }} />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -376,7 +457,7 @@ export default async function Landing() {
               ["Do I need a barcode scanner?", "No. Searching by design name or SKU is enough. If you already have a scanner it will work — the SKU field accepts scanned input like typed text."],
               ["Is the GST calculated correctly for clothing?", "Prices are treated as GST-inclusive, the way MRP works in a shop. Tax is backed out of the price, and the apparel slabs — 5% up to ₹1,000 a piece and 12% above — are applied per item. Within the state it splits into CGST and SGST."],
               ["Can my staff use it without seeing my profit?", "Yes. A cashier login can bill and look up stock but cannot see cost price, margins or the reports."],
-              ["What happens to my data if I stop paying?", "It stays. You can export your products, stock and bills at any time, and nothing is deleted without you asking."],
+              ["Is my data stuck inside it?", "No. Products, stock, bills and customers all export to CSV whenever you want, and nothing is deleted without you asking."],
               ["Will it work when the internet goes?", "The billing screen keeps working on a bill already open, but saving needs the connection. For shops with a weak line we set it up on the shop's own machine instead."],
             ].map(([q, a], i) => (
               <details key={q} className={`group animate-rise delay-${i + 1} py-4`}>
