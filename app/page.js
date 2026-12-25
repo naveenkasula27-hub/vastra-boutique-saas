@@ -7,8 +7,8 @@ import { currentSession } from "@/lib/auth";
    phone: digits only, with the 91 country code, e.g. "919876543210"
    --------------------------------------------------------------- */
 const CONTACT = {
-  phone: "",                       // WhatsApp + call button. Empty = buttons hidden.
-  email: "",                       // Email button. Empty = button hidden.
+  phone: "917729069137",           // WhatsApp + call button. Empty = buttons hidden.
+  email: "naveen@unitywebworks.com", // Email button. Empty = button hidden.
   by: "UnityWebWorks",             // Who is behind it, shown under the card.
 };
 
@@ -400,7 +400,7 @@ export default async function Landing() {
                         href={waLink("Hello, I run a boutique and would like to see Vastra.")}
                         target="_blank"
                         rel="noreferrer"
-                        className="btn btn-ghost w-full border-white/20 bg-white/5 text-white hover:bg-white/10"
+                        className="btn btn-on-dark w-full"
                       >
                         Message on WhatsApp
                       </a>
@@ -408,7 +408,7 @@ export default async function Landing() {
                     {CONTACT.email && (
                       <a
                         href={`mailto:${CONTACT.email}?subject=Vastra for my boutique`}
-                        className="btn btn-ghost w-full border-white/20 bg-white/5 text-white hover:bg-white/10"
+                        className="btn btn-on-dark w-full"
                       >
                         Send an email
                       </a>

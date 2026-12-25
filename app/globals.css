@@ -124,6 +124,17 @@ body {
   border-color: var(--color-ink-400);
   background: var(--color-ink-50);
 }
+/* Outline button for use on a dark panel. Must come after .btn-ghost,
+   which sets a white background that would otherwise win. */
+.btn-on-dark {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.btn-on-dark:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.38);
+}
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
